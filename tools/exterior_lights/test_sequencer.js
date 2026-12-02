@@ -12,14 +12,14 @@
  *   busy      refuses a request while one is in flight (APP_REQUEST_TEMPORARILY_NOT_ACCEPTED), ~200 ms each
  *   queue     takes every request at once but hands them to the body controller one by one, 200 ms apart
  *
- *   node tools/test_sequencer.js
+ *   node tools/exterior_lights/test_sequencer.js
  */
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const EventEmitter = require('events');
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = path.join(__dirname, '..', '..');
 const { Diag } = require(path.join(ROOT, 'kit', 'runtime', 'diag.js'));
 const { Sequencer, F, ORDER, MAX_ON_TICKS, MAX_MS, IND_PULSE_MS } = require(path.join(ROOT, 'apps', 'exterior_lights', 'sequencer.js'));
 const Gate = require(path.join(ROOT, 'apps', 'exterior_lights', 'gate.js'));

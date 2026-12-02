@@ -3,14 +3,14 @@
  * make_icon.js [out.png] - the app's 140x140 tile: a headlight with its beam lines, all lit at once, in the kit's
  * icon style (white line art on transparent, one accent). Draws with the vendored kit canvas (kit/runtime/canvas.js).
  *
- *   node tools/make_icon.js apps/exterior_lights/icon.png
+ *   node tools/exterior_lights/make_icon.js apps/exterior_lights/icon.png
  */
 const fs = require('fs');
 const path = require('path');
-const { Canvas } = require(path.join(__dirname, '..', 'kit', 'runtime', 'canvas'));
+const { Canvas } = require(path.join(__dirname, '..', '..', 'kit', 'runtime', 'canvas'));
 
 const W = '#ffffff', A = '#ffb000';
-const out = process.argv[2] || path.join(__dirname, '..', 'apps', 'exterior_lights', 'icon.png');
+const out = process.argv[2] || path.join(__dirname, '..', '..', 'apps', 'exterior_lights', 'icon.png');
 const c = new Canvas(140, 140);
 
 // the lamp: a D-shaped headlight body, its flat side to the right
