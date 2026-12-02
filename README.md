@@ -8,6 +8,7 @@ A collection of apps for the MGU Store, one folder each under `apps/`. The repos
 
 | App | Folder | What it does |
 |---|---|---|
+| **Dashcam** | [`apps/dashcam`](apps/dashcam/README.md) | Your own drive recorder on the surround cameras: the whole drive in loop segments, or event clips up to 2 min before and 10 min after, all eight views, kept clips, telemetry and subtitles beside each clip, USB export. |
 | **Exterior lights** | [`apps/exterior_lights`](apps/exterior_lights/README.md) | ambient_config's Sequencer for the outside lights only, every light in a beat triggered at the same time. Offroad and private property only. |
 
 ## Adding it to the Store
@@ -53,4 +54,6 @@ python kit/tools/build.py exterior_lights   # just one
 
 ```bash
 node tools/exterior_lights/test_sequencer.js
+node tools/dashcam/test_dashcam.js        # the recorder engine, storage, telemetry (virtual time, no car)
+node tools/dashcam/preview.js             # the dashcam's pages as PNGs, from made-up states
 ```

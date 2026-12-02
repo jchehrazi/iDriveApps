@@ -1,0 +1,316 @@
+{
+  "id": "dashcam",
+  "title": "Dashcam",
+  "description": "Your own drive recorder on the car's surround cameras: the whole drive in loop segments, or event clips up to 2 min before and 10 min after; all eight camera views; a longer buffer and a higher bitrate; a storage limit with kept clips; camera button, screen, crash and g-force triggers; speed, gear, g and GPS beside every clip; export to USB.",
+  "version": "0.1.0",
+  "vendor": "custom",
+  "loggingId": "DCAM",
+  "iconGlyph": "DC",
+  "autostart": true,
+  "mguHmi": [
+    "ID7"
+  ],
+  "mguNeeds": [
+    "renderer"
+  ],
+  "signals": {
+    "de.bmw.infotainment.video.cameraproxy.ICAM2Proxy": "*",
+    "de.bmw.infotainment.video.videobuffer.VideoBuffer": "*",
+    "de.bmw.dass.XView3D": {
+      "_optional": "the camera button as a trigger, and the camera fault report",
+      "DegradationDriveRecorder": "s",
+      "_broadcasts": [
+        "PerspectiveChangeTriggered"
+      ]
+    },
+    "de.bmw.infotainment.vehicle.Vehicle": {
+      "_optional": "the crash trigger",
+      "statusVehicleDamage": "s"
+    },
+    "de.bmw.infrastructure.VehicleCondition": {
+      "VehicleCondition": "s"
+    },
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "statusCarSpeed2": "rs"
+    },
+    "de.bmw.infotainment.vehicle.CDS": {
+      "statusEngineSpeed2": "rs"
+    },
+    "de.bmw.infotainment.vehicle.CDS2": {
+      "statusLongitudinalAccelerationMassCenter": "rs",
+      "statusLateralAccelerationMassCenter": "rs"
+    },
+    "de.bmw.infrastructure.VehicleInformation": {
+      "statusGearboxDrive": "s",
+      "DataPowerTrain2": "s"
+    },
+    "de.bmw.infotainment.drivingexcitement.XView": {
+      "_optional": "the steering angle in the telemetry",
+      "statusSteeringAngleDriver": "rs"
+    },
+    "de.bmw.infotainment.GPSData": {
+      "_optional": "the GPS position in the telemetry",
+      "GPSPositionCAN": "rs",
+      "GPSPositionExtendedCAN": "rs"
+    },
+    "de.bmw.infotainment.usbrwcontrol.USBRWControl": {
+      "_instances": "MGU",
+      "_methods": [
+        "accquireRWSession",
+        "releaseRWSession"
+      ]
+    },
+    "de.bmw.infotainment.devicemanager.devicemanagement.DeviceManagement": {
+      "_instances": "1",
+      "_methods": [
+        "registerHandler"
+      ],
+      "_broadcasts": [
+        "deviceConnected",
+        "deviceDisconnected",
+        "metadataEvent"
+      ]
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "Dashcam",
+      "buttons": [
+        [
+          "BTN_SETTINGS",
+          "Settings"
+        ]
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "enabled",
+      "label": "Recording (switch BMW's Drive Recorder off first: its \"Allow recordings\")",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "mode",
+      "label": "Mode",
+      "type": "choice",
+      "default": "loop",
+      "options": [
+        ["loop", "Loop: the whole drive, oldest unkept clips deleted"],
+        ["event", "Events only: a clip around each trigger"]
+      ]
+    },
+    {
+      "key": "segment",
+      "label": "Loop segment length",
+      "type": "choice",
+      "default": "180",
+      "options": [
+        ["60", "1 min"],
+        ["120", "2 min"],
+        ["180", "3 min"],
+        ["300", "5 min"],
+        ["600", "10 min"]
+      ],
+      "when": {
+        "mode": "loop"
+      }
+    },
+    {
+      "key": "pre",
+      "label": "Before a trigger (up to the buffer)",
+      "type": "choice",
+      "default": "20",
+      "options": [
+        ["0", "0 s"],
+        ["5", "5 s"],
+        ["10", "10 s"],
+        ["15", "15 s"],
+        ["20", "20 s (BMW's longest)"],
+        ["30", "30 s"],
+        ["45", "45 s"],
+        ["60", "60 s"],
+        ["90", "90 s"],
+        ["120", "120 s"]
+      ]
+    },
+    {
+      "key": "post",
+      "label": "After a trigger",
+      "type": "choice",
+      "default": "30",
+      "options": [
+        ["0", "0 s"],
+        ["10", "10 s"],
+        ["20", "20 s (BMW's longest)"],
+        ["30", "30 s"],
+        ["45", "45 s"],
+        ["60", "1 min"],
+        ["120", "2 min"],
+        ["180", "3 min"],
+        ["300", "5 min"],
+        ["600", "10 min"]
+      ]
+    },
+    {
+      "key": "view",
+      "label": "Camera view",
+      "type": "choice",
+      "default": "7",
+      "options": [
+        ["7", "All four"],
+        ["5", "Front + rear"],
+        ["1", "Front"],
+        ["2", "Rear"],
+        ["3", "Left (not in BMW's recorder: untested)"],
+        ["4", "Right (not in BMW's recorder: untested)"],
+        ["6", "Left + right (not in BMW's recorder: untested)"],
+        ["8", "3D view (not in BMW's recorder: untested)"]
+      ]
+    },
+    {
+      "key": "buffer",
+      "label": "Video buffer: how far back a clip can reach",
+      "type": "choice",
+      "default": "30",
+      "options": [
+        ["20", "20 s (BMW's)"],
+        ["30", "30 s"],
+        ["45", "45 s"],
+        ["60", "60 s"],
+        ["90", "90 s (untested)"],
+        ["120", "120 s (untested)"]
+      ]
+    },
+    {
+      "key": "bitrate",
+      "label": "Video bitrate",
+      "type": "choice",
+      "default": "17500",
+      "options": [
+        ["8000", "8 Mbit/s (3.6 GB an hour)"],
+        ["12000", "12 Mbit/s (5.4 GB an hour)"],
+        ["17500", "17.5 Mbit/s (BMW's, 7.9 GB an hour)"],
+        ["25000", "25 Mbit/s (11 GB an hour, untested)"],
+        ["35000", "35 Mbit/s (16 GB an hour, untested)"]
+      ]
+    },
+    {
+      "key": "quota",
+      "label": "Storage limit for clips",
+      "type": "choice",
+      "default": "16",
+      "options": [
+        ["4", "4 GB"],
+        ["8", "8 GB"],
+        ["16", "16 GB"],
+        ["32", "32 GB"],
+        ["48", "48 GB"],
+        ["64", "64 GB"]
+      ]
+    },
+    {
+      "key": "storage",
+      "label": "Save clips on",
+      "type": "choice",
+      "default": "auto",
+      "options": [
+        ["auto", "Head unit disk, else the USB stick"],
+        ["hdd", "Head unit disk only"],
+        ["usb", "USB stick only"]
+      ]
+    },
+    {
+      "key": "protectEvents",
+      "label": "Keep clips with a trigger in them (never loop-deleted)",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "hardkey",
+      "label": "Trigger: the camera button (as for BMW's recorder)",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "crash",
+      "label": "Trigger: a crash the car reports",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "gforce",
+      "label": "Trigger: g-force over",
+      "type": "choice",
+      "default": "0",
+      "options": [
+        ["0", "Off"],
+        ["0.5", "0.5 g"],
+        ["0.7", "0.7 g"],
+        ["1", "1.0 g"],
+        ["1.3", "1.3 g"]
+      ]
+    },
+    {
+      "key": "armWhen",
+      "label": "Record when",
+      "type": "choice",
+      "default": "drive",
+      "options": [
+        ["drive", "Ready to drive (as BMW's recorder)"],
+        ["ignition", "Ignition on too (untested)"]
+      ]
+    },
+    {
+      "key": "afterOff",
+      "label": "Keep recording after the drive ends",
+      "type": "choice",
+      "default": "30",
+      "options": [
+        ["0", "No"],
+        ["30", "30 s"],
+        ["60", "1 min"],
+        ["120", "2 min"]
+      ]
+    },
+    {
+      "key": "telemetry",
+      "label": "Telemetry beside each clip (CSV, GPS track, subtitles)",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "units",
+      "label": "Speed in",
+      "type": "choice",
+      "default": "mph",
+      "options": [
+        ["mph", "mph"],
+        ["kmh", "km/h"]
+      ]
+    },
+    {
+      "key": "autoExport",
+      "label": "Copy to a USB stick by itself",
+      "type": "choice",
+      "default": "off",
+      "options": [
+        ["off", "Off"],
+        ["kept", "Kept clips"],
+        ["all", "Every clip"]
+      ]
+    },
+    {
+      "key": "demo",
+      "label": "Demo data",
+      "type": "choice",
+      "default": "off",
+      "hidden": true,
+      "options": [
+        ["off", "Off"]
+      ]
+    }
+  ]
+}

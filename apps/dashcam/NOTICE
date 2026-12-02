@@ -1,0 +1,43 @@
+Dashcam
+An iDrive 7 (MGU) app: a drive recorder on the car's surround cameras.
+
+--------------------------------------------------------------------------
+Third-party components in this package
+--------------------------------------------------------------------------
+
+javascript/kit/ is the MGU App Kit runtime from
+https://github.com/cauliflowermossgrape/idrive7-apps (commit 454e47f), under
+the MIT License (below). The app's own files (main.js, recorder.js,
+camlink.js, storage.js, telemetry.js, usb.js, view.js) are written for it;
+no code of BMW's is in them. They call the head unit's own services, as
+listed in its SOME/IP catalogue.
+
+The MIT License of idrive7-apps:
+
+    MIT License
+
+    Copyright (c) 2026 cauliflowermossgrape
+    Copyright (c) 2026 小白151 (GitHub: JackieZ123430), Chinese translation
+
+    Permission is hereby granted, free of charge, to any person obtaining a
+    copy of this software and associated documentation files (the "Software"),
+    to deal in the Software without restriction, including without limitation
+    the rights to use, copy, modify, merge, publish, distribute, sublicense,
+    and/or sell copies of the Software, and to permit persons to whom the
+    Software is furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included
+    in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+    OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+    NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+    DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+    OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+    USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+The kit's fonts carry their own licences beside them (javascript/kit/fonts/OFL-*.txt).
+
+Not included: BMW's oap-sdk. The head unit generates it from one of its own
+apps when it installs this package.
