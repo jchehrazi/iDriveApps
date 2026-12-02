@@ -2,7 +2,7 @@
   "id": "exterior_lights",
   "title": "Exterior lights",
   "description": "ambient_config's Sequencer for the outside lights only: your own light animations (six sequences of 16 beats, nine effects), each beat's lights triggered at the same time, plus every selected light flashed together, held on, or in turn. Offroad and private property only.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "vendor": "custom",
   "loggingId": "EXLT",
   "iconGlyph": "EX",

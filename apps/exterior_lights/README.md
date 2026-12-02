@@ -75,6 +75,24 @@ handles all three possibilities:
 The page shows each beat's measurement: how many lights, how many answered, how close together they lit, and
 whether the transport passed them in parallel. **The first run on the car will show which case it is.**
 
+### The beats don't wait for the body controller's reply (0.6.0)
+
+Up to 0.5.0, each beat waited for the body controller to confirm every request (`6E D5 42`) before the next beat.
+The delay to the next beat was measured from the beat itself, so a quick reply cost nothing. A reply that came
+later than the delay held the next beat back by that much, though, so the flashing was only as even as the replies.
+
+Now a beat waits only until the head unit's transport has **taken** its requests, and the next beat is timed from
+this one: its end plus the dark gap, or the drawn beat length. The replies are still read as they come in, and
+still stop a run on a refusal or silence, or leave out a light the car doesn't have. They just no longer hold the
+next beat back. Two waits are left:
+
+- **The first beat of several lights after the app starts** waits for its replies once, to learn how the transport
+  passes requests. Every later beat uses what it learned.
+- **A transport that falls behind.** If more than two earlier beats are still unanswered, the next one waits.
+  Otherwise the requests would only queue up behind each other and the lights would drift further behind the beat.
+
+A lost reply no longer costs anything either. Before, it held up the next beat for 1.5 s.
+
 ## Safety
 
 - Every lamp is timed by the body controller itself, for at most 4 s per request. If the app dies, every lamp goes
@@ -136,8 +154,12 @@ past 3 minutes until stopped, restarts at once, and uses none of the headlights'
 every 100 ms as on the car, starts a run and stops it, after 45 s and in every pattern, including a run started on
 the screen. A single pull or slow pulls don't stop it. The turn signals are never commanded closer together than
 their pace (0.5, 0.7 or 1 s) in All together or In turn, while the other lights keep their beat. When the volley
-size changes, the timing learned for one size lines up the other from its first beat. It passes on Node 24 and on
-Node 8.16.2, the head unit's version.
+size changes, the timing learned for one size lines up the other from its first beat. With replies 300 to 550 ms
+late (longer than a beat), every beat is still exactly the same length: 250 ms in a sequence, 210 ms in All
+together. A reply lost now and then changes nothing. A body controller that goes quiet stops the run, and a refusal
+that comes late still leaves out only the light the car doesn't have. If the body controller says busy to a Hold
+refresh, the refresh is sent again and the light never goes dark. On a transport that can't keep up, beats wait
+rather than pile up. It passes on Node 24 and on Node 8.16.2, the head unit's version.
 
 To build the package locally, put the SDK in `oap-sdk/` (from the dev pack; never commit it) and run:
 
@@ -149,6 +171,10 @@ python kit/tools/build.py exterior_lights      # -> dist/exterior_lights@<versio
 
 - **Whether the transport takes requests in parallel.** The app copes with all three cases. The page's last-beat
   readout will say which one this car is.
+- **How late the body controller's replies come, and whether they come back in order.** The beats no longer depend
+  on it (0.6.0). When a beat goes out before the last one's replies are in, each reply is put down to the oldest
+  beat still owed one. If they come back out of order, only the page's last-beat readout is off, and nothing is
+  learned from such beats anyway.
 - **Whether every function exists on a US G20.** Front and rear fog may not be fitted. In turn finds them and leaves
   them out. In All together, a refusal stops the run and says to run In turn once.
 - **Whether a light asked for again while lit carries on without a flicker.** Hold relies on this, as does a volley

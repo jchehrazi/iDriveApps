@@ -79,6 +79,7 @@ function fakeCar(clock, mode, o) {
             if (data.length !== 6) return [0x7F, 0x2E, 0x13];
             if ((opt.refuse || []).indexOf(data[3]) >= 0) return [0x7F, 0x2E, 0x31];
             const name = NAME_OF[data[3]], ticks = data[4] * 256 + data[5];
+            if (opt.bdcBusy && ticks > 0 && opt.bdcBusy(name, now)) return [0x7F, 0x2E, 0x21];   // busy: carried nothing out
             const l = lamps[name] || (lamps[name] = []);
             const cur = l.length && l[l.length - 1].off > now ? l[l.length - 1] : null;
             if (ticks === 0) { if (cur) cur.off = now; } else if (cur) cur.off = now + ticks * 10; else l.push({ on: now, off: now + ticks * 10 });
@@ -102,7 +103,15 @@ function fakeCar(clock, mode, o) {
             queueFree = at + 200;
             clock.sleep(at - now).then(() => reply(clock.now() + 100, execute(sid, data)));
         } else {
-            clock.sleep(15).then(() => reply(clock.now() + 25, execute(sid, data)));
+            // o.mute(t): the body controller gone quiet (the request lost, no reply); o.replyMs(t): how long after
+            // carrying a request out its reply comes (25 ms); o.drop(): a positive reply lost on the way
+            if (sid === 0x2E && opt.mute && opt.mute(now)) { rec.verdict = 'NO_ERROR'; return 'NO_ERROR'; }
+            const lag = opt.replyMs ? opt.replyMs(now) : 25;
+            clock.sleep(15).then(() => {
+                const uds = execute(sid, data);
+                if (sid === 0x2E && uds[0] === 0x6E && opt.drop && opt.drop()) return null;
+                return reply(clock.now() + lag, uds);
+            });
         }
         rec.verdict = 'NO_ERROR';
         return 'NO_ERROR';
@@ -588,6 +597,95 @@ function beatsOf(car, names) {
             car.sent.length = 0;
             await clock.run(s.play(Array.from({ length: 16 }, () => []), { beatMs: 250 }));
             ok(!car.sent.length && /no lights in it/.test(s.note), 'sequence with nothing drawn: not started, nothing sent');
+        }
+    }
+
+    // ---- the beats never wait for the body controller's replies (0.6.0) ----
+    {
+        // replies 300-550 ms after the lamp is lit, by turns (the body controller or the gateway slow), the same for
+        // every request of a moment: longer than a beat. Until 0.5.0 each beat waited for them and stretched to them
+        const slow = (t) => 300 + 250 * (Math.floor(t / 1000) % 2);
+        const gapsOf = (ts) => ts.slice(1).map((t, i) => t - ts[i]);
+        const range = (xs) => Math.min.apply(null, xs) + '-' + Math.max.apply(null, xs);
+        // the Sequencer: a beat every beatMs, exactly
+        {
+            const p = Presets.clean(null, Presets.DEFAULTS[0]);                // Welcome: 250 ms beats
+            const { s, car, clock } = await make('parallel', { untilMs: 10000, replyMs: slow });
+            await clock.run(s.find());
+            const seen = [];
+            let behindMost = 0;
+            s.on('beat', (b) => { if (b !== null) { seen.push(clock.now()); behindMost = Math.max(behindMost, s._flight.length); } });
+            await clock.run(s.play(p.beats, { beatMs: p.beatMs }), 60000);
+            const later = seen.filter((t) => t > 1500), gaps = gapsOf(later);   // after the first beat of several, which learns
+            ok(gaps.length > 30 && gaps.every((g) => g === p.beatMs), 'replies 300-550 ms late, sequence: a beat every ' + p.beatMs + ' ms all the same (' + range(gaps) + ', ' + later.length + ' beats)');
+            ok(behindMost >= 1, 'replies 300-550 ms late, sequence: beats went out with earlier replies still to come (' + behindMost + ' volleys)');
+            const lit = ORDER.reduce((a, n) => a.concat((car.lamps[n] || []).filter((iv) => iv.on > 1500).map((iv) => iv.off - iv.on)), []);
+            ok(lit.length > 30 && Math.max.apply(null, lit) <= 150 + 30, 'replies 300-550 ms late, sequence: still a flash of at most 150 ms past the lead (longest ' + Math.max.apply(null, lit) + ' ms)');
+            ok(/test over/.test(s.note), 'replies 300-550 ms late, sequence: played on until the checks stopped it (' + s.note + ')');
+        }
+        // All together, with the turn signals at their pace (volleys of 4 and of 2 lights)
+        {
+            const names = ['brake', 'reverse', 'indL', 'indR'];
+            const { s, car, clock } = await make('parallel', { untilMs: 10000, replyMs: slow });
+            await clock.run(s.find());
+            await clock.run(s.start({ lights: names, pattern: 'together', rate: 'fast', flashMs: 100 }), 60000);
+            const gaps = gapsOf(car.lamps.brake.slice(1).map((iv) => iv.on));      // after the first beat, which learns
+            ok(gaps.length > 30 && gaps.every((g) => g === gaps[0]), 'replies 300-550 ms late, all together: every beat the same length (' + range(gaps) + ' ms, ' + (gaps.length + 1) + ' beats)');
+            ok(car.lamps.brake.slice(1).every((iv) => iv.off - iv.on <= 100 + 30), 'replies 300-550 ms late, all together: each flash its length past the lead');
+            const L = car.lamps.indL, R = car.lamps.indR;
+            ok(L.length > 5 && L.every((iv, i) => R[i] && iv.on === R[i].on && iv.off - iv.on <= IND_PULSE_MS), 'replies 300-550 ms late, all together: the turn signals pulse together');
+        }
+        // a reply lost now and then: the beats carry on, as even as before
+        {
+            let n = 0;
+            const names = ['brake', 'reverse', 'parkL', 'parkR'];
+            const { s, car, clock } = await make('parallel', { untilMs: 12000, drop: () => ++n % 23 === 0 });
+            await clock.run(s.find());
+            await clock.run(s.start({ lights: names, pattern: 'together' }), 60000);
+            const gaps = gapsOf(car.lamps.brake.slice(1).map((iv) => iv.on));
+            ok(n > 60 && /test over/.test(s.note) && gaps.every((g) => g === gaps[0]),
+                'a reply in 23 lost: no stop, every beat the same length (' + range(gaps) + ' ms, ' + Math.floor(n / 23) + ' lost, "' + s.note + '")');
+            ok(s.lead(names.length) < 60, 'a reply in 23 lost: what was learned stays sane (lead ' + Math.round(s.lead(names.length)) + ' ms)');
+        }
+        // the body controller gone quiet: stopped, at most REPLY_MS and a few beats later
+        {
+            const { s, car, clock } = await make('parallel', { allowed: () => null, mute: (t) => t > 3000 });
+            await clock.run(s.find());
+            await clock.run(s.start({ lights: ['brake', 'reverse'], pattern: 'together' }), 60000);
+            const dark = car.lamps.brake[car.lamps.brake.length - 1].off;
+            ok(/did not answer/.test(s.note) && !s.running && clock.now() < 3000 + 1500 + 2500 && dark <= 3500,
+                'body controller quiet: stopped "' + s.note + '" at ' + clock.now() + ' ms, last lit until ' + dark + ' ms');
+        }
+        // a light the car does not have, its refusal 400 ms late: still found and left out, the rest plays on
+        {
+            const p = Presets.clean(null, Presets.DEFAULTS[2]);                // Pulse: high, fog, brake / parking lights
+            const { s, car, clock } = await make('parallel', { untilMs: 12000, refuse: [F.fog], replyMs: () => 400 });
+            await clock.run(s.find());
+            await clock.run(s.play(p.beats, { beatMs: p.beatMs }), 60000);
+            ok(s.unsupported.fog && !s.unsupported.high && !s.unsupported.brake && car.lamps.brake.some((iv) => iv.on > 8000) && /test over/.test(s.note),
+                'refusal 400 ms late, sequence: only the front fog left out, the rest plays on (' + s.note + ')');
+        }
+        // the body controller busy (NRC 21) to a hold's refresh, replies 300 ms late: sent again, no gap in the light
+        {
+            let once = true;
+            const bdcBusy = (name, t) => (name === 'reverse' && t > 2000 && once ? !(once = false) : false);
+            const { s, car, clock } = await make('parallel', { untilMs: 9000, replyMs: () => 300, bdcBusy });
+            await clock.run(s.find());
+            await clock.run(s.start({ lights: ['brake', 'reverse'], pattern: 'hold' }), 60000);
+            ok(!once && car.lamps.reverse.length === 1 && car.lamps.brake.length === 1 && /test over/.test(s.note),
+                'body controller busy to a refresh: sent again with the time left, reverse lit without a gap (' + car.lamps.reverse.length + ' interval)');
+        }
+        // a transport that cannot keep up (one request at a time, 200 ms each): beats held back, never piling up
+        {
+            const p = Presets.clean(null, Presets.DEFAULTS[0]);
+            const { s, car, clock } = await make('queue', { untilMs: 15000 });
+            await clock.run(s.find());
+            const seen = [];
+            let behindMost = 0;
+            s.on('beat', (b) => { if (b !== null) { seen.push(clock.now()); behindMost = Math.max(behindMost, s._flight.length); } });
+            await clock.run(s.play(p.beats, { beatMs: p.beatMs }), 60000);
+            ok(behindMost <= 2 && seen.length > 10 && Math.min.apply(null, gapsOf(seen)) >= p.beatMs && /test over/.test(s.note),
+                'queued transport, sequence: a beat waits while more than 2 volleys are unanswered (at most ' + behindMost + ', ' + seen.length + ' beats)');
         }
     }
 
